@@ -4,6 +4,7 @@ const { saveOrder, markConverted, getLead, saveLeadForReorder } = require('./lib
 const { cancelAllMessagesForPhone, enqueueMessage } = require('./lib/queue');
 const { getNudgeConfig } = require('./lib/classifier');
 const { trackCampaignEvent } = require('./lib/analytics');
+const { tagOrder } = require('./lib/shopify');
 
 /**
  * Shopify / Shopflo → AiSensy Order Confirmation Webhook
@@ -40,6 +41,23 @@ function getLogisticsPartner(city) {
     return isJaipur(city) ? 'Pikndel' : 'Zippee';
 }
 
+/**
+ * Detect whether the customer opted for 2-Hour / Fast delivery.
+ * Checks all entries in order.shipping_lines for keywords.
+ * 
+ * @param {Array} shippingLines - Shopify order.shipping_lines
+ * @returns {boolean}
+ */
+function isTwoHourDelivery(shippingLines) {
+    if (!Array.isArray(shippingLines) || shippingLines.length === 0) return false;
+    const fastKeywords = ['2 hour', '2-hour', '2hr', 'fast', 'priority'];
+    return shippingLines.some(line => {
+        const title = (line.title || '').toLowerCase();
+        const code = (line.code || '').toLowerCase();
+        return fastKeywords.some(kw => title.includes(kw) || code.includes(kw));
+    });
+}
+
 // NOTE: getDeliveryTime() removed in v6 — delivery timeframe ("within a day")
 // is now hardcoded directly in the AiSensy template body.
 
@@ -66,6 +84,7 @@ module.exports = async (req, res) => {
             || shippingAddress.first_name
             || order.contact_email?.split('@')[0]
             || 'Customer';
+        const name = String(firstName);
 
         // Order ID: Shopify "name" field gives "#1042" format, order_number gives 1042
         const orderId = order.name || `#${order.order_number}` || order.id?.toString() || 'N/A';
@@ -116,6 +135,43 @@ module.exports = async (req, res) => {
 
         formattedPhone = `+91${formattedPhone}`;
 
+        // ─── Determine Delivery Mode & Logistics Partner ─────────────
+        const isFastDelivery = isTwoHourDelivery(order.shipping_lines)
+            || (typeof order.tags === 'string' && (order.tags.toLowerCase().includes('daakit') || order.tags.toLowerCase().includes('2-hour') || order.tags.toLowerCase().includes('2hr')));
+
+        let logisticsPartner;
+        let campaignName;
+        let templateParams;
+
+        if (isFastDelivery) {
+            logisticsPartner = 'DAAKIT';
+            campaignName = process.env.ORDER_CONFIRM_2HR_CAMPAIGN || 'order_confirmation_2hr';
+            templateParams = [
+                String(name || firstName),       // {{1}} - Customer First Name
+                String(orderId)                  // {{2}} - Order ID (e.g. PPY18583)
+            ];
+
+            // Tag Shopify order with DAAKIT-2HR so EasyEcom allocates DAAKIT courier
+            if (order.id) {
+                try {
+                    await tagOrder(order.id, order.tags || '', 'DAAKIT-2HR');
+                    console.log(`[${requestId}] 🚀 2-Hour Delivery detected. Tagged order ${orderId} (${order.id}) with DAAKIT-2HR.`);
+                } catch (tagErr) {
+                    console.warn(`[${requestId}] Non-critical: Failed to tag order in Shopify:`, tagErr.message);
+                }
+            }
+        } else {
+            // Standard Delivery: Jaipur → Pikndel, All others → Zippee
+            logisticsPartner = getLogisticsPartner(city);
+            campaignName = process.env.ORDER_CONFIRM_CAMPAIGN || 'order_confirmation_v5';
+            templateParams = [
+                String(name || firstName),       // {{1}} - Customer First Name
+                String(orderId),                  // {{2}} - Order ID (e.g. PPY18583)
+                String(logisticsPartner)          // {{3}} - Logistics Partner (Pikndel/Zippee)
+            ];
+            console.log(`[${requestId}] 📦 Standard Delivery detected. Logistics: ${logisticsPartner} (City: ${city || 'unknown'})`);
+        }
+
         // ─── Cache Order in DB for Logistics Webhook Lookup ─────────
         try {
             await saveOrder({
@@ -124,7 +180,9 @@ module.exports = async (req, res) => {
                 shopifyId: order.id,
                 customerName: firstName,
                 customerPhone: formattedPhone,
-                city: city
+                city: city,
+                logisticsPartner: logisticsPartner,
+                deliveryType: isFastDelivery ? '2-Hour' : 'Standard'
             });
         } catch (dbErr) {
             console.warn(`[${requestId}] Non-critical: Failed to cache order in DB:`, dbErr.message);
@@ -143,37 +201,48 @@ module.exports = async (req, res) => {
         }
 
         // ─── Prepare AiSensy payload ─────────────────────────────────
-        const name = String(firstName);
-        const logisticsPartner = getLogisticsPartner(city);
-
-
         const apiKey = process.env.AISENSY_API_KEY
             || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY4NDdiZDI5OGI0YWI1MGMwN2RiYzk4NiIsIm5hbWUiOiJTbGFwcGluIEZvb2RzIFB2dCBMdGQiLCJhcHBOYW1lIjoiQWlTZW5zeSIsImNsaWVudElkIjoiNjg0N2JkMjk4YjRhYjUwYzA3ZGJjOTgxIiwiYWN0aXZlUGxhbiI6IkJBU0lDX1lFQVJMWSIsImlhdCI6MTc4MTc4Nzc0N30.sffbnU3Z9cxUrTQYWQv-mh2vfm_ChWZ1iUDaaWATtE0";
-
-        // IMPORTANT: Change "order_confirmation_v5" to match the EXACT campaign name
-        // you create in AiSensy Dashboard
-        const campaignName = process.env.ORDER_CONFIRM_CAMPAIGN || "order_confirmation_v5";
 
         const aisensyData = {
             apiKey: apiKey,
             campaignName: campaignName,
             destination: formattedPhone,
-            userName: name,
-            templateParams: [
-                String(name),                   // {{1}} - Customer First Name
-                String(orderId),                // {{2}} - Order ID (e.g. PPY18583)
-                String(logisticsPartner)         // {{3}} - Logistics Partner (Pikndel/Zippee)
-            ]
+            userName: firstName,
+            templateParams: templateParams
         };
 
         console.log(`[${requestId}] === ORDER CONFIRMATION PAYLOAD ===`);
         console.log(JSON.stringify(aisensyData, null, 2));
-        console.log(`[${requestId}] Sending to ${formattedPhone}: Order ${orderId} for ${name} | City: ${city || 'unknown'} | Partner: ${logisticsPartner} | Delivery: within a day (hardcoded in template)`);
+        console.log(`[${requestId}] Sending to ${formattedPhone}: Order ${orderId} for ${firstName} | Mode: ${isFastDelivery ? '2-Hour' : 'Standard'} | Partner: ${logisticsPartner} | Campaign: ${campaignName}`);
 
-        // ─── Send to AiSensy ─────────────────────────────────────────
-        const response = await axios.post('https://backend.aisensy.com/campaign/t1/api/v2', aisensyData);
-
-        console.log(`[${requestId}] AiSensy Response:`, response.data);
+        // ─── Send to AiSensy (with safety fallback for 2-hour template) ──
+        let response;
+        try {
+            response = await axios.post('https://backend.aisensy.com/campaign/t1/api/v2', aisensyData);
+            console.log(`[${requestId}] AiSensy Response:`, response.data);
+        } catch (aiSensyErr) {
+            // If custom 2-hr campaign failed (e.g. template not yet approved in AiSensy),
+            // fallback to existing order_confirmation_v5 template with DAAKIT as partner
+            if (isFastDelivery && campaignName !== 'order_confirmation_v5') {
+                console.warn(`[${requestId}] ⚠️ Failed to send 2-hour campaign "${campaignName}" (${aiSensyErr.response?.data?.message || aiSensyErr.message}). Falling back to order_confirmation_v5 with partner DAAKIT.`);
+                const fallbackData = {
+                    apiKey: apiKey,
+                    campaignName: 'order_confirmation_v5',
+                    destination: formattedPhone,
+                    userName: firstName,
+                    templateParams: [
+                        String(firstName),
+                        String(orderId),
+                        'DAAKIT'
+                    ]
+                };
+                response = await axios.post('https://backend.aisensy.com/campaign/t1/api/v2', fallbackData);
+                console.log(`[${requestId}] AiSensy Fallback Response:`, response.data);
+            } else {
+                throw aiSensyErr;
+            }
+        }
 
         // ── REORDER FUNNEL: Enqueue first reorder nudge (T+15 days) ──────
         // After a successful order, we enroll the customer into the reorder
@@ -214,6 +283,8 @@ module.exports = async (req, res) => {
             order_id: orderId,
             customer_name: name,
             phone: formattedPhone,
+            delivery_mode: isFastDelivery ? '2-Hour' : 'Standard',
+            logistics_partner: logisticsPartner,
             reorder_enrolled: true,
             requestId
         });

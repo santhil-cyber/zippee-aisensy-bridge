@@ -244,9 +244,61 @@ function formatOrderResult(order) {
   };
 }
 
+/**
+ * Tag a Shopify order via Admin API
+ * @param {string|number} orderId - Shopify numeric order ID
+ * @param {string|Array} existingTags - Current tags on the order
+ * @param {string} tagToAdd - Tag to add (e.g., "DAAKIT-2HR")
+ * @returns {Promise<boolean>} - true if tagged or already has tag, false on error
+ */
+async function tagOrder(orderId, existingTags, tagToAdd) {
+  if (!orderId || !tagToAdd) return false;
+  if (!SHOPIFY_ADMIN_TOKEN) {
+    console.warn('[Shopify API] No SHOPIFY_ADMIN_TOKEN configured. Cannot tag order.');
+    return false;
+  }
+
+  try {
+    let currentTags = [];
+    if (Array.isArray(existingTags)) {
+      currentTags = existingTags.map(t => String(t).trim());
+    } else if (typeof existingTags === 'string' && existingTags.trim()) {
+      currentTags = existingTags.split(',').map(t => t.trim());
+    }
+
+    if (currentTags.some(t => t.toLowerCase() === tagToAdd.toLowerCase())) {
+      console.log(`[Shopify API] Order ${orderId} already has tag "${tagToAdd}". Skipping.`);
+      return true;
+    }
+
+    currentTags.push(tagToAdd);
+    const updatedTags = currentTags.filter(Boolean).join(', ');
+
+    const url = `https://${SHOPIFY_STORE_DOMAIN}/admin/api/2024-10/orders/${orderId}.json`;
+    await axios.put(
+      url,
+      { order: { id: orderId, tags: updatedTags } },
+      {
+        headers: {
+          'X-Shopify-Access-Token': SHOPIFY_ADMIN_TOKEN,
+          'Content-Type': 'application/json',
+        },
+        timeout: 6000,
+      }
+    );
+
+    console.log(`[Shopify API] ✅ Order ${orderId} successfully tagged with "${tagToAdd}"`);
+    return true;
+  } catch (error) {
+    console.error(`[Shopify API] ❌ Failed to tag order ${orderId} with "${tagToAdd}":`, error.response?.data || error.message);
+    return false;
+  }
+}
+
 module.exports = {
   hasPlacedOrder,
   findOrder,
   findOrderByPhone,
+  tagOrder,
 };
 
