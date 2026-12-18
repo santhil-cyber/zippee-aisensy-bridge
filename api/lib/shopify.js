@@ -95,7 +95,8 @@ async function hasPlacedOrder(phone, email, sinceDate) {
  * @param {string} orderIdentifier 
  * @returns {Promise<{orderId: string, customerName: string, customerPhone: string, city: string}|null>}
  */
-async function findOrder(orderIdentifier) {
+async function findOrder(orderIdentifier, { checkoutOnly = false } = {}) {
+  if (checkoutOnly && !SHOPIFY_ADMIN_TOKEN) throw new Error("Shopify unavailable");
   if (!SHOPIFY_ADMIN_TOKEN || !orderIdentifier) {
     return null;
   }
@@ -147,11 +148,21 @@ async function findOrder(orderIdentifier) {
     }
 
     if (orders.length > 0) {
+      if (checkoutOnly) {
+        const order = orders[0];
+        const { orderId, orderNumber, fulfillments, fulfillmentStatus, cancelledAt } = formatOrderResult(order);
+        return {
+          orderId, orderNumber, fulfillments, fulfillmentStatus, cancelledAt,
+          email: order.email,
+          customerPhones: [order.phone, order.shipping_address?.phone, order.billing_address?.phone].filter(Boolean),
+        };
+      }
       return formatOrderResult(orders[0]);
     }
 
     return null;
   } catch (error) {
+    if (checkoutOnly) throw error;
     console.error(`[Shopify Find Order Error for ${orderIdentifier}]:`, error.response?.data || error.message);
     return null;
   }

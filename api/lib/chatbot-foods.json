@@ -1,0 +1,113 @@
+{
+  "plain-chaap-pack-of-2": {
+    "name": "Plain Chaap - Pack of 2",
+    "grams": 250,
+    "protein": 50.0,
+    "kcal": 346.0,
+    "allergens": [
+      "Soy",
+      "Wheat"
+    ],
+    "ingredients": "Wheat Protein, Soy Flour, Water, Salt."
+  },
+  "ghee-roast-chaap": {
+    "name": "Ghee Roast Chaap",
+    "grams": 200,
+    "protein": 39.4,
+    "kcal": 365.6,
+    "allergens": [
+      "Soy",
+      "Wheat",
+      "Dairy"
+    ],
+    "ingredients": "Wheat Protein, Soy Flour, Rava, Desi Ghee, Byadagi Chilli, Garlic, Ginger, Spices and Herbs, Curry Leaves, Iodized Salt."
+  },
+  "tandoori-chaap": {
+    "name": "Tandoori Chaap",
+    "grams": 200,
+    "protein": 38.0,
+    "kcal": 338.0,
+    "allergens": [
+      "Soy",
+      "Wheat",
+      "Cashew"
+    ],
+    "ingredients": "Wheat Protein, Soy Flour, Rava, Spices, Ginger, Garlic, Cashew, Mustard Oil."
+  },
+  "korean-bbq-chaap": {
+    "name": "Korean BBQ Chaap",
+    "grams": 200,
+    "protein": 33.0,
+    "kcal": 306.0,
+    "allergens": [
+      "Soy",
+      "Wheat",
+      "Sesame"
+    ],
+    "ingredients": "Wheat Protein, Soy Flour, Rava, Spices, Chilli Powder, Ginger, Garlic, Sesame, Sesame Oil, Soybean Oil, Jaggery, Salt."
+  },
+  "cheese-mushroom-cutlet": {
+    "name": "Cheese Mushroom Cutlet",
+    "grams": 200,
+    "protein": 30.0,
+    "kcal": 278.0,
+    "allergens": [
+      "Soy",
+      "Dairy"
+    ],
+    "ingredients": "Water, Chana Dal, Onion, Pumpkin, Mushrooms (20%), Natural Cheddar Cheese (10%), Soya Chunks, Garlic, Natural Spices, and Herbs."
+  },
+  "spicy-mexican-cutlet": {
+    "name": "Spicy Mexican Cutlet",
+    "grams": 200,
+    "protein": 30.0,
+    "kcal": 281.0,
+    "allergens": [
+      "Soy",
+      "Wheat",
+      "Cashew"
+    ],
+    "ingredients": "Pumpkin, Onion, Soya Chunks, Rajma, Lobia, Sweet Corn, Matar Dal, Bhajji Chilli, Wheat Protein, Vinegar, Soy Flour, Rava, Cashew, Coriander, Ginger, Herbs and Spices, Iodized Salt."
+  },
+  "beetroot-kebab": {
+    "name": "Beetroot Kebab",
+    "grams": 200,
+    "protein": 27.0,
+    "kcal": 235.0,
+    "allergens": [
+      "Soy"
+    ],
+    "ingredients": "Water, Pumpkin, Besan, Soya Chunks, Beetroot (20%), Garlic, Ginger, Spices and Herbs."
+  },
+  "sweet-potato-tikki": {
+    "name": "Sweet Potato Tikki",
+    "grams": 200,
+    "protein": 26.0,
+    "kcal": 234.0,
+    "allergens": [
+      "Soy"
+    ],
+    "ingredients": "Water, Pumpkin, Chana Dal, Soya Chunks, Sweet Potato (15%), Vinegar, Ginger, Garlic, Spices and Herbs."
+  },
+  "chickpea-falafel": {
+    "name": "Chickpea Falafel",
+    "grams": 200,
+    "protein": 26.0,
+    "kcal": 260.0,
+    "allergens": [
+      "Soy"
+    ],
+    "ingredients": "Water, Chickpeas, Soya Chunks, Onion, Coriander, Garlic, Spices and Herbs, Salt."
+  },
+  "spinach-cheese-cutlet": {
+    "name": "Spinach Cheese Cutlet",
+    "grams": 200,
+    "protein": 25.0,
+    "kcal": 307.0,
+    "allergens": [
+      "Soy",
+      "Dairy"
+    ],
+    "ingredients": "Water, Natural Cheddar Cheese (23%), Spinach (15%), Soya Chunks, Pumpkin, Corn, Garlic, Yogurt, Spices & Herbs, Vinegar, Salt."
+  }
+}

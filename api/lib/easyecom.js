@@ -39,7 +39,8 @@ async function getEasyEcomOrder(orderReference) {
     const orders = response.data?.data?.orders || [];
     if (orders.length === 0) return null;
 
-    const order = orders[0];
+    const order = orders.find(item => String(item.reference_code).replace(/^#/, '').toUpperCase() === cleanRef.toUpperCase());
+    if (!order) return null;
     return {
       orderId: order.order_id,
       referenceCode: order.reference_code,
@@ -53,7 +54,7 @@ async function getEasyEcomOrder(orderReference) {
       invoiceNumber: order.invoice_number,
     };
   } catch (error) {
-    console.warn(`[EasyEcom getOrder notice for ${orderReference}]:`, error.response?.data?.message || error.message);
+    console.warn('[EasyEcom] Order status unavailable');
     return null;
   }
 }
