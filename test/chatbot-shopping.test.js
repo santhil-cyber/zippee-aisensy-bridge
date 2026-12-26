@@ -188,12 +188,13 @@ test('Weekly meal prep still supports one-time bundles', () => {
   assert.equal(result.products[0].key, 'protein-bundle');
 });
 
-test('Delivery questions use the five-city policy and conditional express delivery', async (t) => {
+test('Delivery questions use the four-city policy and conditional express delivery', async (t) => {
   t.mock.method(axios, 'post', async (_, body) => {
     const instructions = body.messages[0].content;
-    assert.match(instructions, /Delhi NCR, Mumbai, Bangalore, Hyderabad and Jaipur/);
+    assert.match(instructions, /Delhi NCR, Mumbai, Bangalore and Hyderabad/);
     assert.match(instructions, /3 PM IST in Delhi NCR, Mumbai, Bangalore and Hyderabad/);
-    assert.match(instructions, /1 PM IST in Jaipur/);
+    assert.match(instructions, /Jaipur is outside our delivery area/);
+    assert.doesNotMatch(instructions, /1 PM IST in Jaipur/);
     assert.match(instructions, /Two-hour delivery is available only when offered at checkout/);
     return { data: { choices: [{ message: { content: '{"reply":"Check your PIN code at checkout."}' } }] } };
   });
@@ -237,4 +238,26 @@ test('Rejected picks explain the constraint without asking for different prefere
   const result = answer('vegan snack', ['unknown', cheese, spicy]);
   assert.deepEqual(result.products.map(p => p.key), [spicy]);
   assert.doesNotMatch(result.reply, /different preference|verify an available match/);
+});
+
+test('Jaipur delivery is unavailable without calling a model', async (t) => {
+  t.mock.method(axios, 'post', () => assert.fail('Unexpected request'));
+  const result = await answerStoreQuestion('Do you deliver to Jaipur?', []);
+  assert.match(result.reply, /outside our delivery area/);
+  assert.deepEqual(result.products, []);
+});
+
+test('A stale paid model setting cannot enable paid routing', async (t) => {
+  const previous = process.env.OPENROUTER_MODEL;
+  t.after(() => {
+    if (previous === undefined) delete process.env.OPENROUTER_MODEL;
+    else process.env.OPENROUTER_MODEL = previous;
+  });
+  process.env.OPENROUTER_MODEL = 'example/paid';
+  t.mock.method(axios, 'post', async (_, body) => {
+    assert.ok(body.model.endsWith(':free'));
+    assert.deepEqual(body.provider.max_price, { prompt: 0, completion: 0, request: 0 });
+    return { data: { choices: [{ message: { content: '{"reply":"Hello"}' } }] } };
+  });
+  await answerStoreQuestion('How do I cook this?', []);
 });

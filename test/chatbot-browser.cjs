@@ -1,4 +1,4 @@
-process.chdir(require('node:path').resolve(__dirname, '..', '..'));
+process.chdir(process.env.CHATBOT_PREVIEW_THEME_DIR || require('node:path').resolve(__dirname, '..', '..'));
 const { chromium } = require('playwright-core'),
   { Liquid } = require('liquidjs'),
   fs = require('fs'),
@@ -15,12 +15,15 @@ const { chromium } = require('playwright-core'),
       { title: 'Double', price: 45000, id: 200 + i, available: true },
     ],
   }));
-  const renderWidget = (product) =>
+  const renderWidget = (product, role = 'unpublished') =>
     engine.renderFile('chatbot-widget', {
+      theme: { role },
+      preview_api: 'https://local.test/api',
       settings: { chatbot_api_url: 'https://local.test/api' },
       collections: { all: { products } },
       product,
     });
+  assert.equal((await renderWidget(undefined, 'main')).trim(), '');
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
     for (const product of [undefined, products[0]]) {
@@ -63,7 +66,7 @@ const { chromium } = require('playwright-core'),
             const mod = require('../api/lib/chatbot-shopping');
             return route.fulfill({
               json: mod.formatAnswer(
-                { reply: 'Try **Tandoori Chaap** for a smoky bite.', products: products.map((p) => p.handle) },
+                { intent: 'shop', reply: 'Try **Tandoori Chaap** for a smoky bite.', products: products.map((p) => p.handle) },
                 message,
                 history,
                 mod.contextFor(context),
@@ -100,11 +103,11 @@ const { chromium } = require('playwright-core'),
         });
         await page.evaluate(() => document.fonts.load('500 13px Montserrat'));
         const heights = await page.locator('.pp-chatbot__prompt-row').evaluateAll((nodes) =>
-          nodes.slice(-6).map((node) => node.offsetHeight),
+          nodes.slice(-5).map((node) => node.offsetHeight),
         );
-        assert.deepEqual(heights, Array(6).fill(52));
+        assert.deepEqual(heights, Array(5).fill(52));
         assert.equal(await page.getByText('Under ₹500').count(), 0);
-        await page.getByRole('button', { name: 'Value for money' }).click();
+        await page.getByRole('button', { name: 'Help me choose' }).click();
         await page.locator('.pp-chatbot__pick').last().waitFor();
         assert.equal(await page.locator('.pp-chatbot__pick').count(), 2);
         assert.equal(calls[0].viewing, product?.handle);
@@ -128,7 +131,7 @@ const { chromium } = require('playwright-core'),
         assert.equal(await page.evaluate(() => sessionStorage.getItem('pp-chat-v2')), '{"avoidSales":true}');
         await page.reload();
         await click('.pp-chatbot__launcher');
-        await page.getByRole('button', { name: 'Value for money' }).click();
+        await page.getByRole('button', { name: 'Help me choose' }).click();
         await page.getByText('All our listed foods', { exact: false }).waitFor();
         assert.equal(calls.at(-1).avoidSales, true);
         await click('[data-tab=track]');
