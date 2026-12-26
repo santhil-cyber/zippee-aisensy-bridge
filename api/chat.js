@@ -94,10 +94,10 @@ module.exports = async (req, res) => {
     return res.status(200).json({
       success: true,
       reply: message.startsWith('नमस्ते')
-        ? 'नमस्ते! आपको किस तरह का स्नैक पसंद है?'
+        ? 'नमस्ते! आपकी क्या मदद करूँ?'
         : isHindiGreeting
-          ? 'Namaste! Aap products, ingredients, cooking, ya store policies ke baare mein pooch sakte hain. Order track karne ke liye Track an order form use karein.'
-          : 'Hi! What are you in the mood for? I can help you choose a snack, check ingredients or track an order.',
+          ? 'Namaste! Main aapki kya madad kar sakta hoon?'
+          : 'Hi! How can I help?',
       sources: [],
     });
   }

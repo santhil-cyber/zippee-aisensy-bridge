@@ -13,6 +13,8 @@ function getAllowedOrigins() {
 
 function isAllowedOrigin(origin, allowedOrigins) {
   if (allowedOrigins.has(origin)) return true;
+  // Shopify rotates the preview token, but the store ID stays the same.
+  if (/^https:\/\/[a-z0-9]+-68673798281\.shopifypreview\.com$/.test(origin)) return true;
 
   const hostname = (() => {
     try {

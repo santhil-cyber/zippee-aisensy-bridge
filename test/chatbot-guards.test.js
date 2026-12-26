@@ -95,3 +95,11 @@ test('configured Shopify dev origins can be allowed by domain suffix', () => {
     else process.env.CHAT_ALLOWED_ORIGIN_SUFFIXES = previousSuffixes;
   }
 });
+
+test('Shopify preview links are scoped to Protein Pantry and HTTPS', () => {
+  const allowed = origin => isAllowedOrigin(origin, new Set());
+  assert.equal(allowed('https://abc123-68673798281.shopifypreview.com'), true);
+  assert.equal(allowed('https://abc123-123456789.shopifypreview.com'), false);
+  assert.equal(allowed('http://abc123-68673798281.shopifypreview.com'), false);
+  assert.equal(allowed('https://abc123-68673798281.shopifypreview.com.example.org'), false);
+});

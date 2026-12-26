@@ -13,13 +13,13 @@ const inventory = contextFor({
   ],
 });
 function answer(message, products, context = inventory, history = []) {
-  return formatAnswer({ reply: 'Suggested items', products }, message, history, context);
+  return formatAnswer({ intent: 'shop', reply: 'Suggested items', products }, message, history, context);
 }
 
 for (const [key, food] of Object.entries(catalog)) {
   test('Shopping for ' + key + ' shows the correct serving and allergen information', () => {
     const context = contextFor({ available: [{ key, price: 20000 }] });
-    const result = answer('Tell me about ' + key, [key, key], context);
+    const result = answer('Show me buying options for ' + key, [key, key], context);
     assert.equal(result.products.length, 1);
     assert.equal(result.products[0].grams, food.grams);
     assert.ok(result.products[0].allergens.includes('Soy'));
@@ -110,7 +110,7 @@ test('Unknown product, URLs, context and prices are dropped', () => {
   assert.equal(context.viewing, undefined);
   assert.deepEqual(context.available, {});
   const result = formatAnswer(
-    { reply: 'Hi', products: ['__proto__', 'gift-bag'], page: 'https://other.test' },
+    { intent: 'shop', reply: 'Hi', products: ['__proto__', 'gift-bag'], page: 'https://other.test' },
     'help',
     [],
     context,
@@ -128,6 +128,7 @@ test('Provider response never controls nutrition, URLs or the number of cards', 
           {
             message: {
               content: JSON.stringify({
+                intent: 'shop',
                 reply: 'Compare',
                 products: [spicy, cheese, 'beetroot-kebab'],
                 protein: 1000,
@@ -200,4 +201,40 @@ test('Delivery questions use the five-city policy and conditional express delive
     const answer = await answerStoreQuestion(question, []);
     assert.equal(answer.sources[0].url, '/pages/shipping-policy');
   }
+});
+
+for (const intent of ['answer', 'clarify', undefined]) {
+  test('No sales links or cards for intent ' + intent, () => {
+    const reply = 'The full pack has 38 g of protein.';
+    const result = formatAnswer(
+      { intent, reply, products: [spicy, cheese], page: 'shop' },
+      'How much protein is in it?', [], inventory,
+    );
+    assert.equal(result.reply, reply);
+    assert.deepEqual(result.products, []);
+    assert.deepEqual(result.sources, []);
+  });
+}
+
+test('A filtered recommendation explains the remaining option', () => {
+  const result = answer('Show me snacks under ₹400', [cheese, spicy]);
+  assert.match(result.reply, /Tandoori Chaap.*38 g.*200 g/);
+  assert.deepEqual(result.sources, []);
+});
+
+test('Display names resolve to available products and keep the explanation', () => {
+  const result = answer('Spicy snack please', ['Tandoori Chaap']);
+  assert.equal(result.products[0].key, spicy);
+  assert.equal(result.reply, 'Suggested items');
+  const ghee = contextFor({ available: [{ key: 'ghee-roast-chaap', price: 30000 }] });
+  assert.equal(answer('Show me ghee roast', ['Southern Ghee Roast Chaap'], ghee).products[0].key, 'ghee-roast-chaap');
+});
+
+test('Rejected picks explain the constraint without asking for different preferences', () => {
+  assert.match(answer('under ₹300', [spicy]).reply, /budget/);
+  assert.match(answer('no dairy', [cheese]).reply, /contains dairy/);
+  assert.match(answer('Show me Tandoori', [spicy], contextFor({ available: [] })).reply, /Tandoori Chaap/);
+  const result = answer('vegan snack', ['unknown', cheese, spicy]);
+  assert.deepEqual(result.products.map(p => p.key), [spicy]);
+  assert.doesNotMatch(result.reply, /different preference|verify an available match/);
 });

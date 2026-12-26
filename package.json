@@ -10,7 +10,8 @@
     "backfill:dry": "node scripts/backfill-csv.js --dry-run",
     "backfill:live": "node scripts/backfill-csv.js",
     "backfill:14d:dry": "node scripts/backfill-14d-restock.js --dry-run",
-    "backfill:14d:live": "node scripts/backfill-14d-restock.js"
+    "backfill:14d:live": "node scripts/backfill-14d-restock.js",
+    "preview:chatbot": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/preview-chatbot.js"
   },
   "keywords": [],
   "author": "",
