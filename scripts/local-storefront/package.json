@@ -1,0 +1,11 @@
+{
+  "name": "protein-pantry-local-storefront",
+  "private": true,
+  "scripts": {
+    "start": "node server.cjs"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "liquidjs": "^10.31.1"
+  }
+}

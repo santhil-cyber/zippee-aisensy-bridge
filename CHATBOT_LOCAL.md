@@ -1,6 +1,20 @@
 # Protein GPT local checks
 
-The backend in this checkout uses OpenRouter with a curated food catalog and Shopify storefront context. The separate website-support-chatbot worktree and its embedding preview use a different backend. The theme setting currently targets a remote URL. Running the widget against that URL does not exercise these local handlers.
+The backend in this checkout uses OpenRouter with a curated food catalog and Shopify storefront context. The separate website-support-chatbot worktree and its embedding preview use a different backend. Use the local storefront runner to exercise these handlers without writing to Shopify.
+
+## Local storefront
+
+From the bridge root, use Node 22 or newer and run:
+
+```sh
+npm ci
+npm ci --prefix scripts/local-storefront
+npm start --prefix scripts/local-storefront
+```
+
+The theme defaults to the parent of the bridge checkout. For another location set CHATBOT_PREVIEW_THEME_DIR to its absolute path. Open http://127.0.0.1:9292/ or /demo for the test tools. The preview reads public pages without forwarding cookies, removes store scripts and forms' actions, and renders the local chatbot snippet. Only demo cart operations and fictional tracking records are supported. Use PPY12345 with demo@example.test. Refresh the snapshot by restarting the local server.
+
+Only the optional OpenRouter key is read from .env.local. The runner tries free routes and labels simulated replies when no free provider is available. The local rate limit stub and fictional order handlers are for loopback use only. Do not expose this server through a public tunnel.
 
 ## Offline verification
 
@@ -10,7 +24,7 @@ Run from the bridge directory. The browser test needs Chrome installed. It rende
 node --test test/chatbot*.test.js
 deps=$(mktemp -d)
 npm install --prefix "$deps" --no-audit --no-fund playwright-core liquidjs @fontsource/montserrat@4.5.14
-CHATBOT_PREVIEW_THEME_DIR="$PWD/../../ProteinPantry-chatbot-preview" NODE_PATH="$deps/node_modules" node test/chatbot-browser.cjs
+CHATBOT_PREVIEW_THEME_DIR="$PWD/.." NODE_PATH="$deps/node_modules" node test/chatbot-browser.cjs
 ```
 
 The tests use simulated model, order and cart data. They check filtering, tracking privacy, browser interactions and response handling. They cannot establish live model accuracy, performance or conversion rates.
